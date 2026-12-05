@@ -10,7 +10,7 @@ public class DriverHubCLIMenu {
     public String[] choices;
     public int min, max;
     private int selectedIndex;
-    public String confirmed;
+    public int confirmed;
     private DriverHubCLIMenu (Builder builder) {
         this.type = builder.type;
         this.caption = builder.caption;
@@ -79,6 +79,6 @@ public class DriverHubCLIMenu {
     }
 
     public void confirm() {
-        confirmed = choices[selectedIndex];
+        confirmed = selectedIndex;
     }
 }

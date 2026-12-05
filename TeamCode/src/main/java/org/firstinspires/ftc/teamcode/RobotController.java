@@ -15,6 +15,9 @@ public class RobotController {
 
     private static Shooter shooter;
 
+    public static int SHOOTER_POWER_L = 80;
+    public static int SHOOTER_POWER_R = 80;
+
     private RobotController() {}
 
     public static void init(HardwareMap hardwareMap) {
@@ -42,12 +45,19 @@ public class RobotController {
         }
     }
 
-    public static void accelerateShooter(){
-        shooter.accelerate();
+    public static void startShooter() {
+        shooter.setLeftAcceleration(SHOOTER_POWER_L);
+        shooter.setRightAcceleration(SHOOTER_POWER_R);
     }
-
-    public static void decelerateShooter(){
-        shooter.decelerate();
+    public static void stopShooter() {
+        shooter.setLeftAcceleration(0);
+        shooter.setRightAcceleration(0);
+    }
+    public static void changeLeftAcceleration(int step) {
+        shooter.accelerateLeft(step);
+    }
+    public static void changeRightAcceleration(int step) {
+        shooter.accelerateRight(step);
     }
 
     public static void openShooter() {

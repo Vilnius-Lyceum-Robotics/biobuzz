@@ -13,11 +13,12 @@ public class Shooter {
     private final Servo TRIGGER_R;
     private final Servo TRIGGER_L;
 
-    private int currentSpeedState;
+    private int currentLeftSpeedState;
+    private int currentRightSpeedState;
     private boolean triggerState;
-    private final double MAX_L_POWER = 0.81; // big balls
-    private final double MAX_R_POWER = 0.8; // small balls
-    private final int SPEED_STATES_NUM = 5;
+    private final double MAX_L_POWER = 1.0; // big balls
+    private final double MAX_R_POWER = 1.0; // small balls
+    private final int SPEED_STATES_NUM = 100;
     private final double TRIGGER_L_RANGE = 0.33;
     private final double TRIGGER_R_RANGE = 0.36;
 
@@ -36,42 +37,68 @@ public class Shooter {
 
         closeTriggers();
 
-        currentSpeedState = 0;
+        currentLeftSpeedState = 0;
+        currentRightSpeedState = 0;
     }
 
     public LinkedHashMap<String, Object> getTelemetry() {
         LinkedHashMap<String, Object> result = new LinkedHashMap<>();
-        result.put("Shooter", String.format("L (%.2f), R (%.2f)", MOTOR_L.getPower(), MOTOR_R.getPower()));
+        result.put("Shooter", String.format("L (%.0f), R (%.0f)", 100*MOTOR_L.getPower(), 100*MOTOR_R.getPower()));
         result.put("Trigger", (triggerState ? "Closed" : "Open"));
         return result;
     }
     private double calculateLeftMotorPower() {
-        return MAX_L_POWER * (double) currentSpeedState / SPEED_STATES_NUM;
+        return MAX_L_POWER * (double) currentLeftSpeedState / SPEED_STATES_NUM;
     }
     private double calculateRightMotorPower() {
-        return MAX_R_POWER * (double) currentSpeedState / SPEED_STATES_NUM;
+        return MAX_R_POWER * (double) currentRightSpeedState / SPEED_STATES_NUM;
     }
     private void setLeftPower(double power) {
         MOTOR_L.setPower(power);
     }
-
     private void setRightPower(double power) {
         MOTOR_R.setPower(power);
     }
-    public void accelerate() {
-        if (currentSpeedState < SPEED_STATES_NUM)
-            currentSpeedState++;
 
+    public void accelerateRight(int step) {
+        currentRightSpeedState = Math.max(0, Math.min(SPEED_STATES_NUM, currentRightSpeedState+step));
+
+        setRightPower(calculateRightMotorPower());
+    }
+    public void accelerateRight() {
+        accelerateRight(1);
+    }
+    public void accelerateLeft(int step) {
+        currentLeftSpeedState = Math.max(0, Math.min(SPEED_STATES_NUM, currentLeftSpeedState+step));
         setLeftPower(calculateLeftMotorPower());
+    }
+    public void accelerateLeft() {
+        accelerateLeft(1);
+    }
+    public void decelerateRight() {
+        accelerateRight(-1);
+    }
+    public void decelerateLeft() {
+        accelerateLeft(-1);
+    }
+
+    public void setLeftAcceleration(int value) {
+        currentLeftSpeedState = Math.max(0, Math.min(SPEED_STATES_NUM, value));
+        setLeftPower(calculateLeftMotorPower());
+    }
+    public void setRightAcceleration(int value) {
+        currentRightSpeedState = Math.max(0, Math.min(SPEED_STATES_NUM, value));
         setRightPower(calculateRightMotorPower());
     }
 
-    public void decelerate() {
-        if (currentSpeedState > 0)
-            currentSpeedState--;
+    public void accelerate() {
+        accelerateLeft();
+        accelerateRight();
+    }
 
-        setLeftPower(calculateLeftMotorPower());
-        setRightPower(calculateRightMotorPower());
+    public void decelerate() {
+        decelerateLeft();
+        decelerateRight();
     }
 
     public void openTriggers() {
@@ -88,7 +115,8 @@ public class Shooter {
 
     public void stop() {
         openTriggers();
-        currentSpeedState = 0;
+        currentLeftSpeedState = 0;
+        currentRightSpeedState = 0;
         MOTOR_R.setPower(0);
         MOTOR_L.setPower(0);
     }

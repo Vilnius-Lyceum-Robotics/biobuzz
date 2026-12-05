@@ -59,6 +59,17 @@ public class BiobuzzTeleOp extends LinearOpMode {
     // Declare OpMode members.
     private final ElapsedTime runtime = new ElapsedTime();
 
+    private int selectedTuneMode = 0;
+
+    private final TuneMode[] tuneModes = {
+            new TuneMode("POWER_LEFT", RobotController.SHOOTER_POWER_L, 0, 100),
+            new TuneMode("POWER_RIGHT", RobotController.SHOOTER_POWER_R, 0, 100)
+    };
+
+    private void changeTuneValue(int step) {
+        tuneModes[selectedTuneMode].value = Math.min(tuneModes[selectedTuneMode].max, Math.max(tuneModes[selectedTuneMode].min, tuneModes[selectedTuneMode].value+step));
+    }
+
     public void populateTelemetry(String[] lines) {
         for (String line : lines) {
             telemetry.addLine(line);
@@ -73,7 +84,10 @@ public class BiobuzzTeleOp extends LinearOpMode {
     @Override
     public void runOpMode() {
         // INIT
-        DriverHubCLIMenu[] initMenus = {};
+        DriverHubCLIMenu[] initMenus = {
+                new DriverHubCLIMenu.Builder().caption("Left shooter").choices("1", "2", "3").build(),
+                new DriverHubCLIMenu.Builder().caption("Right shooter").choices("1", "2", "3").build()
+        };
 
         for (DriverHubCLIMenu initMenu : initMenus) {
             while (!isStopRequested()) {
@@ -91,9 +105,37 @@ public class BiobuzzTeleOp extends LinearOpMode {
             }
         }
         RobotController.init(hardwareMap);
-        telemetry.addLine("Initialization complete. Press START");
-        telemetry.update();
         runtime.reset();
+
+        while (opModeInInit()) {
+            telemetry.addData("CHANGE TUNE MODE", "Triggers");
+            telemetry.addData("CHANGE VALUE", "Dpad");
+            telemetry.addData("Tune mode", tuneModes[selectedTuneMode].name);
+            telemetry.addData("Tune value", tuneModes[selectedTuneMode].value);
+            telemetry.update();
+
+            if (gamepad1.dpadDownWasPressed()) {
+                changeTuneValue(-1);
+            }
+            if (gamepad1.dpadUpWasPressed()) {
+                changeTuneValue(1);
+            }
+            if (gamepad1.dpadLeftWasPressed()) {
+                changeTuneValue(-10);
+            }
+            if (gamepad1.dpadRightWasPressed()) {
+                changeTuneValue(10);
+            }
+            if (gamepad1.leftTriggerWasPressed()) {
+                selectedTuneMode = (selectedTuneMode-1+tuneModes.length)%tuneModes.length;
+            }
+            if (gamepad1.rightTriggerWasPressed()) {
+                selectedTuneMode = (selectedTuneMode+1)%tuneModes.length;
+            }
+        }
+
+        RobotController.SHOOTER_POWER_L = tuneModes[0].value;
+        RobotController.SHOOTER_POWER_R = tuneModes[1].value;
         waitForStart();
 
         // START
@@ -106,14 +148,14 @@ public class BiobuzzTeleOp extends LinearOpMode {
             }
 
             if (gamepad1.rightTriggerWasPressed()) {
-                RobotController.accelerateShooter();
+                RobotController.startShooter();
             } else if (gamepad1.leftTriggerWasPressed()){
-                RobotController.decelerateShooter();
+                RobotController.stopShooter();
             }
 
-            if (gamepad1.dpadDownWasPressed()) {
+            if (gamepad1.crossWasPressed()) {
                 RobotController.openShooter();
-            } else if (gamepad1.dpadDownWasReleased()) {
+            } else if (gamepad1.crossWasReleased()) {
                 RobotController.closeShooter();
             }
 

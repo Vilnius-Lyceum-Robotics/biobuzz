@@ -1,19 +1,30 @@
 package org.firstinspires.ftc.teamcode;
 
 public class DriverHubCLIMenu {
+    public enum MenuType {
+        CHOICES,
+        INTEGER
+    }
+    private MenuType type = MenuType.CHOICES;
     public String caption;
     public String[] choices;
+    public int min, max;
     private int selectedIndex;
     public String confirmed;
     private DriverHubCLIMenu (Builder builder) {
+        this.type = builder.type;
         this.caption = builder.caption;
         this.choices = builder.choices;
+        this.min = builder.min;
+        this.max = builder.max;
         selectedIndex = 0;
     }
 
     public static class Builder {
+        private MenuType type;
         private String caption = "";
         private String[] choices;
+        private int min, max;
 
         public Builder caption(String caption) {
             this.caption = caption;
@@ -21,6 +32,15 @@ public class DriverHubCLIMenu {
         }
         public Builder choices(String... choices) {
             this.choices = choices;
+            this.min = 0;
+            this.max = choices.length-1;
+            this.type = MenuType.CHOICES;
+            return this;
+        }
+        public Builder range(int min, int max) {
+            this.min = min;
+            this.max = max;
+            this.type = MenuType.INTEGER;
             return this;
         }
         public DriverHubCLIMenu build() {
@@ -29,31 +49,33 @@ public class DriverHubCLIMenu {
     }
 
     public String[] getTelemetry() {
-        String[] result = new String[choices.length + 1];
-        result[0] = caption;
-        for (int i = 0; i < choices.length; i++) {
-            result[i + 1] = (i == selectedIndex)
-                    ? String.format("--> %s", choices[i])
-                    : choices[i];
+        String[] result = new String[1];
+
+        if (type == MenuType.CHOICES) {
+            result = new String[choices.length + 1];
+            for (int i = 0; i < choices.length; i++) {
+                result[i + 1] = (i == selectedIndex)
+                        ? String.format("--> %s", choices[i])
+                        : choices[i];
+            }
+        } else if (type == MenuType.INTEGER) {
+            result = new String[2];
+            result[1] = String.valueOf(selectedIndex);
         }
+
+        result[0] = caption;
 
         return result;
     }
 
-    public void selectNext() {
-        if (selectedIndex == choices.length - 1) {
-            selectedIndex = 0;
-        } else {
-            selectedIndex++;
-        }
+    public void shiftSelection(int step) {
+        selectedIndex = (selectedIndex - min + step + max + 1) % (max + 1) + min;
     }
-
+    public void selectNext() {
+        shiftSelection(1);
+    }
     public void selectPrevious() {
-        if (selectedIndex == 0) {
-            selectedIndex = choices.length - 1;
-        } else {
-            selectedIndex--;
-        }
+        shiftSelection(-1);
     }
 
     public void confirm() {

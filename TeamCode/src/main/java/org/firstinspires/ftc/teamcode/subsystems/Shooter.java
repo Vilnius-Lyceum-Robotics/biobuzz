@@ -19,8 +19,8 @@ public class Shooter {
     private final double MAX_L_POWER = 1.0; // big balls
     private final double MAX_R_POWER = 1.0; // small balls
     private final int SPEED_STATES_NUM = 100;
-    private final double TRIGGER_L_RANGE = 0.33;
-    private final double TRIGGER_R_RANGE = 0.36;
+    private final double TRIGGER_L_RANGE = 0.37;
+    private final double TRIGGER_R_RANGE = 0.43;
 
     public Shooter (HardwareMap hardwareMap) {
         MOTOR_R = hardwareMap.get(DcMotorEx.class, "shooterRight");

@@ -1,4 +1,5 @@
 package org.firstinspires.ftc.teamcode;
+import com.pedropathing.geometry.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
@@ -17,6 +18,8 @@ public class RobotController {
 
     public static int SHOOTER_POWER_L = 80;
     public static int SHOOTER_POWER_R = 80;
+
+    public static Pose autonomousEndPose = new Pose(0, 0, Math.toRadians(0));
 
     private RobotController() {}
 

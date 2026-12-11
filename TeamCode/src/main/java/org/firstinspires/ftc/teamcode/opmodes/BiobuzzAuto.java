@@ -11,8 +11,10 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.DriverHubCLIMenu;
 import org.firstinspires.ftc.teamcode.RobotController;
 import org.firstinspires.ftc.teamcode.pedoPathing.Constants;
+import org.opencv.core.Mat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -31,11 +33,13 @@ class AutoStage {
         DONE
     }
 
-    private final Map<String, Pose> poses = Map.of(
-        "A", new Pose(0, 0, Math.toRadians(0)),
-        "B", new Pose(9, 49, Math.toRadians(0)),
-        "C", new Pose(14, 2, Math.toRadians(0))
-    );
+    private final AutoPose[] poses = {
+            new AutoPose("L2", new Pose(23, 95, Math.toRadians(148))),
+            new AutoPose("L1", new Pose(21, 77, Math.toRadians(180))),
+            new AutoPose("R1", new Pose(21, 53, Math.toRadians(180))),
+            new AutoPose("R2", new Pose(23, 34, Math.toRadians(-148))),
+            new AutoPose("PARK", new Pose(14, 2, Math.toRadians(0)))
+    };
 
     private StageState state = StageState.TYPE;
 
@@ -130,7 +134,7 @@ class AutoStage {
                 } else {
                     state = StageState.PARAMS;
                     if (type == StageType.DRIVE) {
-                        paramsMenu = new DriverHubCLIMenu.Builder().caption("Position").choices(poses.keySet().toArray(new String[0])).build();
+                        paramsMenu = new DriverHubCLIMenu.Builder().caption("Position").choices(Arrays.stream(poses).map(p -> p.key).toArray(String[]::new)).build();
                     }
                     if (type == StageType.WAIT) {
                         paramsMenu = new DriverHubCLIMenu.Builder().caption("Time").range(0, 25).build();
@@ -143,7 +147,7 @@ class AutoStage {
                 paramsMenu.confirm();
 
                 if (type == StageType.DRIVE) {
-                    targetPose = poses.get(paramsMenu.choices[paramsMenu.confirmed]);
+                    targetPose = poses[paramsMenu.confirmed].pose;
                 }
                 if (type == StageType.WAIT) {
                     waitTime = paramsMenu.confirmed;
@@ -230,8 +234,7 @@ public class BiobuzzAuto extends OpMode {
     private Follower follower;
 
     DriverHubCLIMenu[] initMenus = {
-            new DriverHubCLIMenu.Builder().caption("Left shooter").choices("1", "2", "3").build(),
-            new DriverHubCLIMenu.Builder().caption("Right shooter").choices("1", "2", "3").build()
+            new DriverHubCLIMenu.Builder().caption("Start position").choices("S-A", "S-B").build()
     };
 
     ArrayList<AutoStage> autoStages = new ArrayList<AutoStage>();
@@ -247,6 +250,10 @@ public class BiobuzzAuto extends OpMode {
         }
     }
 
+    private final Pose[] startPositions = {
+            new Pose(0, 0, Math.toRadians(0)),
+            new Pose(0, 51.5, Math.toRadians(0))
+    };
     private Pose prevPose = new Pose(0, 0, Math.toRadians(0));
 
     @Override
@@ -270,25 +277,31 @@ public class BiobuzzAuto extends OpMode {
     private int selectedStage = -1;
 
     private void changeSelectedStage(int step) {
-        selectedStage = (selectedStage + 1 + step + autoStages.size()) % (autoStages.size() + 1) - 1;
+        selectedStage = (selectedStage + 1 + step + autoStages.size() + 1) % (autoStages.size() + 1) - 1;
     }
+
+    private int currentInitMenu = 0;
 
     @Override
     public void init_loop() {
         switch (initState) {
             case INITIAL:
-                for (DriverHubCLIMenu initMenu : initMenus) {
-                    populateTelemetry(initMenu.getTelemetry());
-                    telemetry.update();
+                if (currentInitMenu >= initMenus.length) {
+                    initState = INIT_STATE.STAGE_LIST;
+                    break;
+                }
+                DriverHubCLIMenu initMenu = initMenus[currentInitMenu];
 
-                    if (gamepad1.dpadUpWasPressed()) {
-                        initMenu.selectPrevious();
-                    } else if (gamepad1.dpadDownWasPressed()) {
-                        initMenu.selectNext();
-                    } else if (gamepad1.crossWasPressed()) {
-                        initMenu.confirm();
-                        break;
-                    }
+                populateTelemetry(initMenu.getTelemetry());
+                telemetry.update();
+
+                if (gamepad1.dpadUpWasPressed()) {
+                    initMenu.selectPrevious();
+                } else if (gamepad1.dpadDownWasPressed()) {
+                    initMenu.selectNext();
+                } else if (gamepad1.crossWasPressed()) {
+                    initMenu.confirm();
+                    currentInitMenu++;
                 }
                 break;
             case STAGE_LIST:
@@ -346,12 +359,15 @@ public class BiobuzzAuto extends OpMode {
 
     @Override
     public void start() {
+        prevPose = startPositions[initMenus[0].confirmed];
+        follower.setPose(prevPose);
         for (int i = 0; i < autoStages.size(); i++) {
             if (autoStages.get(i).createPath(follower, prevPose)) {
                 prevPose = autoStages.get(i).targetPose;
             }
         }
         selectedStage = 0;
+        if (!autoStages.isEmpty()) autoStages.get(0).startRunning(follower);
     }
 
     @Override
@@ -363,13 +379,14 @@ public class BiobuzzAuto extends OpMode {
         telemetry.addData("Y", follower.getPose().getY());
         telemetry.addData("Heading", Math.toDegrees(follower.getPose().getHeading()));
         telemetry.addData("Busy", follower.isBusy());
-        telemetry.addData("State", autoStages.get(selectedStage).getName());
-        telemetry.addData("State timer", String.format("%.2f s", autoStages.get(selectedStage).getSeconds()));
-        telemetry.update();
+        telemetry.addData("State", (selectedStage < autoStages.size() ? autoStages.get(selectedStage).getName() : "DONE"));
 
         if (selectedStage >= autoStages.size()) {
             return;
         }
+
+        telemetry.addData("State timer", String.format("%.2f s", autoStages.get(selectedStage).getSeconds()));
+        telemetry.update();
 
         if (!autoStages.get(selectedStage).runLoop(follower)) {
             selectedStage++;
@@ -378,5 +395,10 @@ public class BiobuzzAuto extends OpMode {
             }
             return;
         }
+    }
+
+    @Override
+    public void stop() {
+        RobotController.autonomousEndPose = follower.getPose();
     }
 }

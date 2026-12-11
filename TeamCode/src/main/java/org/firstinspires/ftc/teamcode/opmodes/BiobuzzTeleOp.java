@@ -29,12 +29,17 @@
 
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierLine;
+import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.RobotController;
 import org.firstinspires.ftc.teamcode.DriverHubCLIMenu;
+import org.firstinspires.ftc.teamcode.pedoPathing.Constants;
 
 import java.util.Map;
 
@@ -59,16 +64,13 @@ public class BiobuzzTeleOp extends LinearOpMode {
     // Declare OpMode members.
     private final ElapsedTime runtime = new ElapsedTime();
 
-    private int selectedTuneMode = 0;
 
-    private final TuneMode[] tuneModes = {
-            new TuneMode("POWER_LEFT", RobotController.SHOOTER_POWER_L, 0, 100),
-            new TuneMode("POWER_RIGHT", RobotController.SHOOTER_POWER_R, 0, 100)
+    private final AutoPose[] shootingPoses = {
+            new AutoPose("L2", new Pose(23, 95, Math.toRadians(148))),
+            new AutoPose("L1", new Pose(21, 77, Math.toRadians(180))),
+            new AutoPose("R1", new Pose(21, 53, Math.toRadians(180))),
+            new AutoPose("R2", new Pose(23, 34, Math.toRadians(-148)))
     };
-
-    private void changeTuneValue(int step) {
-        tuneModes[selectedTuneMode].value = Math.min(tuneModes[selectedTuneMode].max, Math.max(tuneModes[selectedTuneMode].min, tuneModes[selectedTuneMode].value+step));
-    }
 
     public void populateTelemetry(String[] lines) {
         for (String line : lines) {
@@ -84,10 +86,7 @@ public class BiobuzzTeleOp extends LinearOpMode {
     @Override
     public void runOpMode() {
         // INIT
-        DriverHubCLIMenu[] initMenus = {
-                new DriverHubCLIMenu.Builder().caption("Left shooter").choices("1", "2", "3").build(),
-                new DriverHubCLIMenu.Builder().caption("Right shooter").choices("1", "2", "3").build()
-        };
+        DriverHubCLIMenu[] initMenus = {};
 
         for (DriverHubCLIMenu initMenu : initMenus) {
             while (!isStopRequested()) {
@@ -104,43 +103,51 @@ public class BiobuzzTeleOp extends LinearOpMode {
                 }
             }
         }
+
+        Follower follower = Constants.createFollower(hardwareMap);
+        follower.setPose(RobotController.autonomousEndPose);
+        follower.update();
+
         RobotController.init(hardwareMap);
         runtime.reset();
 
-        while (opModeInInit()) {
-            telemetry.addData("CHANGE TUNE MODE", "Triggers");
-            telemetry.addData("CHANGE VALUE", "Dpad");
-            telemetry.addData("Tune mode", tuneModes[selectedTuneMode].name);
-            telemetry.addData("Tune value", tuneModes[selectedTuneMode].value);
-            telemetry.update();
+        telemetry.addLine("Waiting for START");
+        telemetry.update();
 
-            if (gamepad1.dpadDownWasPressed()) {
-                changeTuneValue(-1);
-            }
-            if (gamepad1.dpadUpWasPressed()) {
-                changeTuneValue(1);
-            }
-            if (gamepad1.dpadLeftWasPressed()) {
-                changeTuneValue(-10);
-            }
-            if (gamepad1.dpadRightWasPressed()) {
-                changeTuneValue(10);
-            }
-            if (gamepad1.leftTriggerWasPressed()) {
-                selectedTuneMode = (selectedTuneMode-1+tuneModes.length)%tuneModes.length;
-            }
-            if (gamepad1.rightTriggerWasPressed()) {
-                selectedTuneMode = (selectedTuneMode+1)%tuneModes.length;
-            }
-        }
-
-        RobotController.SHOOTER_POWER_L = tuneModes[0].value;
-        RobotController.SHOOTER_POWER_R = tuneModes[1].value;
         waitForStart();
+
+        boolean followingPath = false;
 
         // START
         while (opModeIsActive()) {
-            RobotController.drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+            int closestPose = 0;
+            double closestDist = 1000000000;
+
+            for (int i = 0; i < shootingPoses.length; i++) {
+                double newDist = follower.getPose().distSquared(shootingPoses[i].pose);
+
+                if (newDist < closestDist) {
+                    closestDist = newDist;
+                    closestPose = i;
+                }
+            }
+
+            if (gamepad1.dpadLeftWasPressed()) {
+                PathChain movePath = follower.pathBuilder()
+                        .addPath(new BezierLine(follower.getPose(), shootingPoses[closestPose].pose))
+                        .setConstantHeadingInterpolation(shootingPoses[closestPose].pose.getHeading())
+                        .build();
+
+                followingPath = true;
+                follower.followPath(movePath);
+            } else if (gamepad1.dpadLeftWasReleased()) {
+                follower.breakFollowing();
+                followingPath = false;
+            }
+            if (!followingPath) {
+                RobotController.drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+            }
+
             if (gamepad1.rightBumperWasPressed()) {
                 RobotController.changeTransInRunningMode(1);
             } else if (gamepad1.leftBumperWasPressed()) {
@@ -159,8 +166,11 @@ public class BiobuzzTeleOp extends LinearOpMode {
                 RobotController.closeShooter();
             }
 
+            follower.update();
+
             populateTelemetry(RobotController.getTelemetry());
             telemetry.addData("Run Time", runtime.toString());
+            telemetry.addData("Closest Shoot Point", shootingPoses[closestPose].key);
             telemetry.update();
         }
 

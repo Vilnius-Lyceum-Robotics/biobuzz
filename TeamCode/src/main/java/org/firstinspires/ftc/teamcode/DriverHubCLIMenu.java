@@ -69,6 +69,7 @@ public class DriverHubCLIMenu {
     }
 
     public void shiftSelection(int step) {
+        if (type == MenuType.INTEGER) step = -step;
         selectedIndex = (selectedIndex - min + step + max + 1) % (max + 1) + min;
     }
     public void selectNext() {

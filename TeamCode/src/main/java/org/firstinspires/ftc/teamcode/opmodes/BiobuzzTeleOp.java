@@ -161,9 +161,9 @@ public class BiobuzzTeleOp extends LinearOpMode {
             }
 
             if (gamepad1.crossWasPressed()) {
-                RobotController.openShooter();
+                RobotController.openTriggers();
             } else if (gamepad1.crossWasReleased()) {
-                RobotController.closeShooter();
+                RobotController.closeTriggers();
             }
 
             follower.update();
